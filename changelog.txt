@@ -1,5 +1,6 @@
 VM/370 CE Builder Change Log
 ============================
+      - Import stuff from VM/370 CE 1.1.2 that we need to start 1.1.3.
       - Apply all help file updates from https://github.com/s390guy/vm370.
       - Add all help files from VM/370 CE 1.1.2.
       - Set up empty repo.

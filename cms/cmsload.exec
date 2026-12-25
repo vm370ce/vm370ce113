@@ -1,1 +1,115 @@
-x
+&CONTROL OFF
+&1 &2 &3 DMKLD00E LOADER
+&1 &2 &3 DMSNUC
+&1 &2 &3 DMSDBG
+&1 &2 &3 DMSZNR
+&1 &2 &3 SLC L00E000
+&1 &2 &3 DMSZAT
+&1 &2 &3 SLC L00E000
+&1 &2 &3 DMSACC
+&1 &2 &3 DMSACF
+&1 &2 &3 DMSACM
+&1 &2 &3 DMSALU
+&1 &2 &3 SLC L010000
+&1 &2 &3 SLC L020000
+&1 &2 &3 DMSZUS
+&1 &2 &3 DMSINS
+&1 &2 &3 SLC L021000
+&1 &2 &3 DMSINI
+******** DMSZIT must be the last module before DMSALP
+&1 &2 &3 DMSZIT
+&1 &2 &3 SLC LF80000
+*
+*  This is the start of the shared CMS nucleus
+*
+******** DMSALP marks the beginning location of the high Nucleus
+&1 &2 &3 DMSALP
+******** DMSSEG is a list of addresses of components which
+******** were in the CMSSEG segment. Those components are
+******** now loaded with the rest of the Nucleus.
+******** DMSSEG must be immediately after DMSALP in this list.
+&1 &2 &3 DMSSEG
+*
+&1 &2 &3 DMSFRE
+&1 &2 &3 DMSBRD
+&1 &2 &3 DMSLAF
+&1 &2 &3 DMSLAD
+&1 &2 &3 DMSITS
+&1 &2 &3 DMSFNC
+&1 &2 &3 DMSDIO
+&1 &2 &3 DMSFNS
+&1 &2 &3 DMSAUD
+&1 &2 &3 DMSBWR
+&1 &2 &3 DMSTRK
+&1 &2 &3 DMSTQQ
+&1 &3 &3 DMSPNT
+&1 &3 &3 DMSSTT
+&1 &3 &3 DMSLFS
+&1 &3 &3 DMSEXC
+&1 &3 &3 DMSSCN
+&1 &3 &3 DMSERS
+&1 &3 &3 DMSINT
+&1 &3 &3 DMSINM
+&1 &3 &3 DMSINA
+&1 &3 &3 DMSCPF
+&1 &3 &3 DMSMOD
+&1 &3 &3 DMSSTG
+&1 &2 &3 DMSLOA
+&1 &2 &3 DMSLIO
+&1 &2 &3 DMSLGT
+&1 &2 &3 DMSLDR
+&1 &2 &3 DMSLSB
+&1 &2 &3 DMSLIB
+&1 &2 &3 DMSLSY
+&1 &2 &3 DMSITP
+&1 &2 &3 DMSITI
+&1 &2 &3 DMSIOW
+&1 &2 &3 DMSPIO
+&1 &2 &3 DMSCWR
+&1 &2 &3 DMSCIT
+&1 &2 &3 DMSCAT
+&1 &2 &3 DMSCWT
+&1 &2 &3 DMSCRD
+&1 &2 &3 DMSERR
+&1 &2 &3 DMSITE
+&1 &2 &3 DMSCIO
+&1 &2 &3 DMSVIB
+&1 &2 &3 DMSVSR
+&1 &2 &3 DMSDBD
+&1 &2 &3 DMSFET
+&1 &2 &3 DMSABN
+&1 &2 &3 DMSTIO
+&1 &2 &3 DMSSNX
+&1 &2 &3 DMSCSF
+&1 &2 &3 DMSBUF
+&1 &2 &3 DMSIDE
+*
+* Next are the components from the CMSSEG segment
+* OS simulation components
+&1 &2 &3 DMSSVT
+&1 &2 &3 DMSSVN
+&1 &2 &3 DMSSMN
+&1 &2 &3 DMSSLN
+*1 &2 &3 DMSLGT    These components from CMSSEG are not
+*1 &2 &3 DMSOLD       needed when the other components
+*1 &2 &3 DMSLSB          are included in the nucleus
+*1 &2 &3 DMSLIB
+*1 &2 &3 DMSLSY
+&1 &2 &3 DMSSOP
+&1 &2 &3 DMSSQS
+&1 &2 &3 DMSSCT
+&1 &2 &3 DMSSBS
+&1 &2 &3 DMSSEB
+&1 &2 &3 DMSSBD
+&1 &2 &3 DMSSAB
+* EXEC command component
+&1 &2 &3 DMSEXT
+* EDIT command components
+&1 &2 &3 DMSEDI
+&1 &2 &3 DMSSCR
+&1 &2 &3 DMSGIO
+&1 &2 &3 DMSEDC
+*
+******** DMSOME marks the end of the high Nucleus
+&1 &2 &3 DMSOME
+&1 &2 &3 LDT DMSINIW

@@ -1,0 +1,308 @@
+For the VM Sixpack 1.3 the minidisks formerly owned by RSCS and RSCS1
+are now owned by MAINT. This is the arrangement that was later used by
+systems starting with VM/SP. In the Community Edition, new VM service
+disks have been added to separate minidisks containing modifications which
+are included in the system distribution from modifications that
+developers create on their own Community Edition systems.
+
+The contents of each RSCS minidisk in the Community Edition are:
+MAINT 59F - RSCS local modifications
+MAINT 09F - RSCS non-IBM modifications included in the VM Community Edition
+MAINT 194 - RSCS IBM PTFs
+MAINT 39F - RSCS original source
+
+MAINT 591 - RSCS  191 disk (ipl volume and RSCS  configuration)
+MAINT 691 - RSCS1 191 disk (ipl volume and RSCS1 configuration)
+MAINT 791 - RSCSTST 191 disk (ipl volume and RSCS1 configuration)
+
+
+*******************************************************************************
+Steps for configuring your RSCS system.
+
+The RSCS configuration process consists of the following steps.
+1. Add your configuration information to various system assembler COPY files.
+2. Assemble the DMTSYS program to build a TEXT file with your configuration
+   definitions.
+3. Build an RSCS Nucleus, which is brought into system memory when the
+   RSCS server starts.
+
+*******************************************************************************
+Follow the procedure below to configure your RSCS system:
+*******************************************************************************
+
+1. LOGON as MAINT, then issue an ACCESS command to establish the an RSCS
+   system disk as the A disk.
+
+   Note that the RSCS system being configured must be logged off
+   while configuring the system components.
+
+   To configure the RSCS system, issue:
+      CP LINK * 591 591 W
+      ACCESS 591 A
+   To configure the RSCS1 system, issue:
+      CP LINK * 691 691 W
+      ACCESS 691 A
+   To configure the RSCSTST system, issue:
+      CP LINK * 791 791 W
+      ACCESS 791 A
+
+2. ACCESS the RSCS service disks with the VMSETUP command:
+
+   exec vmsetup rscs
+
+   That command establishes this minidisk search order:
+
+   RSC191 x91 A   R/W   where  x = 5, 6, or 7
+   MNT5E5 5E5 B/B R/O
+   MNT59F 59F E/A R/O
+   MNT09F 09F F/A R/O
+   MNT594 594 G/A R/O
+   MNT094 094 H/A R/O
+   MNT194 194 I/A R/O
+   MNT294 294 J/A R/O
+   MNT39F 39F K/A R/O
+   CMSDSK 190 S   R/O
+   MNT19D 19D U/S R/O
+   MNT19E 19E Y/S R/O
+
+3. Update your configuration information in one or more of the
+   following files with an editor program. The contents of each
+   file are documented in the RSCS manuals:
+
+   AXSLINKS COPY
+   LAXLINES COPY
+   TAGQUEUE COPY
+   AXSROUTE COPY
+
+   See these publications for details:
+     From http://www.bitsavers.org/pdf/ibm/370/VM_370/Release_6/
+          GC20-1801-10 VM Sysgen Rel 6
+     From http://www.bitsavers.org/pdf/ibm/370/VM_370/Release_4/
+          GC20-1816-1 Remote Spooling Communications Subsystem Rel 4
+
+   The AXSLINKS COpy file is a list of 1 to 64 GENLINK macro statements.
+   The GENLINK macro defines the attributes of a link. The first GENLINK
+   macro in the AXSLINKS file must contain the ID of the local RSCS
+   station. You must also code the TYPE=driverid operand with a valid
+   filename on this first GENLINK macro. You should code additional
+   GENLINK macros, with no operands, for links you may want to define
+   temporarily during an operating session
+
+   The LAXLINES COPY file defines the virtual device addresses of the
+   telecommunications line ports (attached to the RSCS virtual machine)
+   which may be shared among the various active links. Such line ports
+   must be switch able, and the links which are to use these line ports must
+   have switched line ports available at their remQte stations.
+   The LAXLINES COpy file consists of a list of GENLINE macro
+   statements, one for each line port.
+
+   The TAGQUEUE COPY file specifies the total number of virtual storage tag
+   slots to be available to RSCS.
+
+   The AXSROUTE COPY file defines the topology of your network so files
+   can be passed to a destination that is not directly connected to your
+   RSCS system. For each indirectly connected link, the statement specifies
+   the name of a connected link to pass files to. The connected link will
+   store, then forward files to the eventual destination link.
+
+   See the RSCS publications for details on the syntax of each configuration
+   macro.
+
+4. Build the DMTLOC MACLIB with the configuration COPY files:
+
+   vmfmac dmtloc dmtlcl
+
+5. Compile the RSCS configuration TEXT file.
+
+   vmfasm dmtsys dmtlcl
+
+6. Build the RSCS nucleus:
+
+   cp spool pun *
+   cp spool prt *
+   vmfload dmtload dmtlcl
+
+   This will punch an IPL deck to your reader.
+
+   PUN FILE nnnn  TO  MAINT    COPY 01 NOHOLD
+
+   Order the reader to bring the IPL deck to the front, then IPL the deck.
+
+   order reader nnnn
+   ipl 00c clear
+
+   DMTINI407R REWRITE THE NUCLEUS ?
+   yes
+   DMTINI408R IPL DEVICE ADDRESS =
+   x91                      <===  Use 591 - RSCS, 691 - RSCS1, 791 - RSCSTST
+   DMTINI409R NUCLEUS CYL ADDRESS =
+   4
+   DMTINI410R ALSO IPL CYLINDER 0 ?
+   yes
+   DMTINI4101 NUCLEUS WRITE COMPLETE
+   CP ENTERED; DISABLED WAIT PSW '00060000 00000012'
+
+   spool 00e * close
+   PRT FILE nnnn  TO  MAINT    COPY 1 NOHOLD
+   order reader nnnn
+   ipl cms
+
+   CMS Community Edition V1 R1.0
+   Ready; T=0.01/0.01 nn:nn:nn
+
+   READ DMTLOAD MAP
+
+
+7. Detach the 591, 691, or 791 RSCS system disk, and restart RSCS
+
+   When RSCS (or RSCS1 or RSCSTST) next logs on,
+   it should automatically ipl the RSCS nucleus from
+   its 191 disk which corresponds with MAINT 591, 691, or 791.
+   CP DETACH x91 (x = 5 for RSCS, 6 for RSCS1, 7 for RSCSTST)
+
+   Your configuration is complete.
+
+*******************************************************************************
+Steps for updating RSCS and generating the RSCS Nucleus.
+
+Changes you make should be developed using the AUXLCL and DMTLCL CNTRL
+files, to identify them as local modifications.
+*******************************************************************************
+
+1. LOGON as MAINT, then issue this command to access the needed disks.
+
+   exec vmsetup rscs
+
+   That command establishes this minidisk search order:
+
+   MNT191 191 A   R/W
+   MNT5E5 5E5 B/B R/O
+   MNT59F 59F E/A R/O
+   MNT09F 09F F/A R/O
+   MNT594 594 G/A R/O
+   MNT094 094 H/A R/O
+   MNT194 194 I/A R/O
+   MNT294 294 J/A R/O
+   MNT39F 39F K/A R/O
+   CMSDSK 190 S   R/O
+   MNT19D 19D U/S R/O
+   MNT19E 19E Y/S R/O
+
+
+2. Update any CP MACRO and COPY files and build the DMTLCL MACLIB.
+   Add the name of any new MACRO and COPY file, or any modified MACRO
+   or COPY file to the DMTLCL EXEC. That file names the contents to be added
+   to DMTLCL MACLIB. Perform the next command to build the DMTLCL MACLIB.
+   (Skip if no maclib changes.)
+
+   vmfmac dmtlcl dmtlcl
+
+   The updated macro library will be produced on the A disk.
+
+
+ 3. Update and build RSCS assembler programs. Add the filetype of
+    your update to the DMT??? AUXLCL auxfile, for the changed program.
+    Compile the changed program with VMFASM.
+
+    vmfasm dmt??? dmtlcl
+
+    The updated TEXT file will be produced on the A disk.
+
+4. Update any changed TEXT files which reside on the RSCS system disk.
+   If you modified any of these system TEXT files, copy your version
+   to the RSCS system disk using the following steps:
+
+   DMTAXS TEXT
+   DMTLAX TEXT
+   DMTNPT TEXT
+   DMTSML TEXT
+
+   If you have not modified any of these files, skip to step 5.
+
+   Note that the RSCS system being updated must be logged off
+   while configuring the system components.
+
+   To configure the RSCS system, issue:
+      CP LINK * 591 591 W
+      ACCESS 591 Z
+   To configure the RSCS1 system, issue:
+      CP LINK * 691 691 W
+      ACCESS 691 Z
+   To configure the RSCSTST system, issue:
+      CP LINK * 791 791 W
+      ACCESS 791 Z
+
+   Issue one or more of these commands for each TEXT file you
+   have modified:
+
+      COPYFILE DMTAXS TEXT * = = Z (OLDDATE REPLACE
+      COPYFILE DMTLAX TEXT * = = Z (OLDDATE REPLACE
+      COPYFILE DMTNPT TEXT * = = Z (OLDDATE REPLACE
+      COPYFILE DMTSML TEXT * = = Z (OLDDATE REPLACE
+
+5. Update the RSCS Nucleus. follow these steps:
+
+   Note that the RSCS system being updated must be logged off
+   while configuring the system components.
+
+   To generate the RSCS system, issue:
+      CP LINK * 591 591 W
+      ACCESS 591 A
+   To generate the RSCS1 system, issue:
+      CP LINK * 691 691 W
+      ACCESS 691 A
+   To generate the RSCSTST system, issue:
+      CP LINK * 791 791 W
+      ACCESS 791 A
+
+   If you have DMT??? TEXT files on your A-disk, with local modifications
+   you are testing, then place the MAINT 191 in the search order.
+
+      ACCESS 191 D/A
+
+   Issue these commands to build the RSCS Nucleus:
+
+   cp spool pun *
+   cp spool prt *
+   vmfload dmtload dmtlcl
+
+   This will punch an IPL deck to your reader.
+
+   PUN FILE nnnn  TO  MAINT    COPY 01 NOHOLD
+
+   Order the reader to bring the IPL deck to the front, then IPL the deck.
+
+   order reader nnnn
+   ipl 00c clear
+
+   DMTINI407R REWRITE THE NUCLEUS ?
+   yes
+   DMTINI408R IPL DEVICE ADDRESS =
+   x91                 <-- Use 591 for RSCS, 691 for RSCS1, 791 forRSCSTST
+   DMTINI409R NUCLEUS CYL ADDRESS =
+   4
+   DMTINI410R ALSO IPL CYLINDER 0 ?
+   yes
+   DMTINI4101 NUCLEUS WRITE COMPLETE
+   CP ENTERED; DISABLED WAIT PSW '00060000 00000012'
+
+   spool 00e * close
+   PRT FILE nnnn  TO  MAINT    COPY 1 NOHOLD
+   order reader nnnn
+   ipl cms
+
+   CMS Community Edition V1 R1.0
+   Ready; T=0.01/0.01 nn:nn:nn
+
+   READ DMTLOAD MAP
+
+6. Detach the 591, 691, or 791 RSCS system disk, and restart RSCS
+
+   When RSCS (or RSCS1 or RSCSTST) next logs on,
+   it should automatically ipl the RSCS nucleus from
+   its 191 disk which corresponds with MAINT 591, 691, or 791.
+
+7. When development of your modification is complete, move the
+   associated AUXLCL files, source update file, TEXT file, and
+   load maps from the 191 A disk to the MAINT 59F local modifications
+   disk.
