@@ -1,1 +1,69 @@
-x
+HRC001DM Addition to support to the DUMPSCAN command for HRC changes
+HRC001DS Addition to QUERY command to display the current CMS verion
+HRC002DS Support for additional logical devices TAP0-TAPF, modes A-Z
+HRC003DS Support for additional logical devices TAP0-TAPF, modes A-Z
+HRC004DS Support for device type T3380 to CMS
+HRC005DS Add FULLDATE, SHORTDATE and ISODATE options to LISTFILE command
+HRC006DS Support 512 ESD entires for the GCC C compiler
+HRC007DS Adds multiplication(*) and division(/) and variables for labels to EXEC
+HRC008DS Enhances EDIT, so that some commands work up as well as down
+HRC009DS Adds SET ABEND xxxxxxxx and QUERY ABEND to CMS
+HRC010DS Alters ACCESS command processing of R/O minidisks
+HRC011DS Alters the READY prompt to match current versions of CMS
+HRC012DS Adds +, -, _ and : to the list of valid characters in a filename or filetype
+HRC013DS CMS support for 3380. fix bug in format command
+HRC014DS CMS support for 3380. allow CMS to reside on 3380
+HRC015DS Prevent UPDATE from failing when the filesystem API is updated
+HRC016DS Fix DMSTYP (TYPE) abending on zero length lines
+HRC073DS CMS EDIT support of 3278 Model 5 terminals.
+HRC074DS Fix display of EDIT message line on 3278 model 5 terminals
+HRC101DS Adds the STACK option to the QUERY command
+HRC102DS Changes the messages from UPDATE command to match current CMS versions
+HRC104DS Changes to EDIT supporting model 3 and model 4 CRTS
+HRC105DS Extend FSTD/STATEFST for greater compatability with VM/SP
+HRC106DS Accept FORM=E on FSXXX macros for greater compatability with VM/SP
+HRC309DS Adds extended parameter list (EPLIST) support to CMS
+HRC310DS Support for extra arguments to DISPW to allow highlighted display
+HRC320DS Fix bug in LISTFILE introduced by HRC005DS which caused output to be truncated
+HRC321DS Adds LIFO and FIFO options to LISTFILE
+HRC322DS Completes implementation of STACK option started in HRC101DS
+HRC323DS Prevents display of message DMSSRT604R ENTER SORT FIELDS: if a line is in the stack
+HRC324DS Fix looping bug in QUERY FILEDEF introduced by a typo in HRC101DS
+HRC325DS Fix bug in QUERY FILEDEF which may truncate first line of output
+HRC340DS Allow EDIT acces to more 3270 screen facilities than it has in basic VM/370R6
+HRC341DS Edit multiple files
+HRC342DS Unspecified editor updates
+HRC343DS Fix decimal data exception in TABSET editor subcommand / $DUP macro
+HRC350DS Adds FIFO, LIFO, and DISCARD options to CP command
+HRC371DS Execute SYSPROF EXEC S before accessing the A disk; execute EXECs written in REXX
+HRC372DS Fix bug in HRC101DS that causes infinite loop
+HRC373DS Allow SYSPROF EXEC to execute even if PROFILE EXEC A is not present
+HRC374DS Update QUERY CMSLEVEL for Sixpack 1.3
+HRC380DS Adds support for SVC120 (GETMAIN) 31-bit requests for VM/380
+HRC381DS Fix failure of CHECK380 to restore program check new PSW on exit
+HRC381DS Fix failure of CHECK380 to restore byte test-written to
+HRC400DS Add Halt Interpretor, Trace Start and Trace End immediate commands
+HRC401DS Support SET INPUT and SET OUTPUT tables in EDIT
+HRC402DS Support execution of REXX as filetype EXEC
+HRC403DS Expand NUCON to 4K for future changes
+HRC404DS NUCEXT and SUBCOM support
+HRC406DS MAKEBUF, DROPBUF and SENTRIES
+HRC407DS QUERY EXECTRAC and SET EXECTRAC commands
+HRC408DS CMS support for REXX external function calls
+HRC409DS Pass QUERY and SET commands to CP if no CMS operand found
+HRC410DS Reset REXX immediate commands and depth counter in ABEND
+HRC411DS EXECIO for VM/370 CMS
+HRC412DS PE HRC309DS. Bad EPLIST built when no cmd operands
+HRC413DS Give RC=28 when NUCXDROP extension name is not found
+HRC414DS Remove DMSOLD from CMSSEG to prepare for HRC415DS
+HRC415DS Reorganize CMS Nucleus to reside in High Memory
+HRC416DS Support for IDENTIFY command
+HRC417DS Support RDTERM TYPE=DIRECT for REXX tracing
+HRC418DS First command after IPL CMS fails if it is a CP command
+HRC419DS V01 Allow long CP command tokens if EPLIST provided
+HRC420DS V01 Update CMSLEVEL msg for Community Edition V1R1.0
+HRC421DS V01 Allow mixed case CMS version ID and installation heading
+HRC423DS V01 Update branding for VM Community Edition V1R1.1
+HRC424DS V01 Support nucleus extensions for saved segments
+HRC425DS V01 QUERY CMSTYPE and SET CMSTYPE
+HRC426DS V01 Update branding for VM Community Edition V1R1.2

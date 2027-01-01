@@ -1,0 +1,490 @@
+*******************************************************************************
+VM/370 Community Edition System Programming Notes
+
+Notes on generating the CMS nucleus, the CP nucleus, and the various saved
+systems and shared segments.  Thanks to Dave Wade, Kevin Leonard, Bob Bolch
+and Bob O'Hara.
+*******************************************************************************
+To establish a VM component service disk search order, issue
+one of these commands:
+
+Component     Setup command
+---------     -------------
+CP            VMSETUP CP
+CMS           VMSETUP CMS
+RSCS          VMSETUP RSCS
+
+The "E" disk in each search order is used for
+local modifications using an xxxLCL CNTRL file, where
+xxx = DMK for CP
+      DMS for CMS
+      DMT for RSCS
+Each of these CNTRL files use AUXLCL files to name the
+local fixes and modifications.
+
+The "F" disk in each search order is used for
+distribution modifications using an xxxHRC CNTRL file, where
+xxx = DMK for CP
+      DMS for CMS
+      DMT for RSCS
+Each of these CNTRL files use AUXHRC files to name the
+distribution fixes and modifications.
+*******************************************************************************
+
+*******************************************************************************
+Steps for updating CP and generating the CP Nucleus
+Changes you make should be developed using the AUXLCL and DMKLCL CNTRL
+files, to identify them as local modifications.
+*******************************************************************************
+
+1. LOGON as MAINT, then issue this command to access the needed disks.
+
+   exec vmsetup cp
+
+2. Update any CP MACRO and COPY files and build the DMKLCL MACLIB.
+   Add the name of any new MACRO and COPY file, or any modified MACRO
+   or COPY file to the DMKLCL EXEC. That file names the contents to be added
+   to DMKLCL MACLIB. Perform the next command to build the DMKLCL MACLIB.
+   (Skip if no maclib changes.)
+
+   vmfmac dmklcl dmklcl
+
+   The updated macro library will be produced on the A disk.
+
+3. Update and assemble CP programming files. Add the filetype of
+   your update to the DMK??? AUXLCL auxfile, for the changed program.
+   Compile the changed program with VMFASM.
+
+   vmfasm dmk??? dmklcl
+
+   The updated TEXT file will be produced on the A disk.
+
+4. Build the nucleus:
+
+   cp spool pun *
+   cp spool prt *
+   vmfload cpload dmklcl
+
+   This will punch an IPL deck to your reader.
+
+   PUN FILE nnnn  TO  MAINT    COPY 01 NOHOLD
+
+   Order the reader to bring the IPL deck to the front, then IPL the deck.
+
+   order reader nnnn
+   ipl 00c clear
+
+5. After the "Nucleus Loaded" message, re-IPL CMS, then
+   close rdr
+
+   PRT FILE nnnn  TO  MAINT    COPY 01 NOHOLD
+
+   Order the reader to bring the print file to the front, then read it
+   in to the A disk.
+
+   order reader nnnn
+   readcard cpload map
+
+6. Logoff MAINT, shutdown and re-IPL the system.
+
+7. All the changed files are on the A disk. After you are satisfied that
+   your changes are working and you decide to commit them, move all the
+   files produced in this set of steps to the 594 E disk, replacing any
+   previous versions of those files. If there are problems with your updates
+   modify the A disk files and regenerate the CP system using the steps in
+   this section.
+
+*******************************************************************************
+Steps for generating the CMS after a local modification
+Changes you make should be developed using the AUXLCL and DMSLCL CNTRL
+files, to identify them as local modifications.
+
+The Community Edition has two CMS systems. The CMS system is built on the
+MAINT 190 minidisk. The CMSTEST system is built on the MAINT 290 minidisk.
+The suggested methodology for making CMS modifications is to first apply them
+to the CMSTEST system for verification, and then to apply them to the CMS
+system when testing is complete. The following instructions use x90 to refer
+to either the MAINT 190 or 290 minidisk.
+*******************************************************************************
+
+Login to MAINT (pw is CPCMS).  Then recompile what has changed.
+
+1. LOGON as MAINT, then issue this command to access the needed disks.
+
+   exec vmsetup cms
+
+2. Update CMS macros and build DMSLCL MACLIB.
+   Add the name of any new MACRO and COPY file, or any modified MACRO
+   or COPY file to the DMSLCL EXEC. That file names the contents to be added
+   to DMSLCL MACLIB. Perform the next command to build the DMSLCL MACLIB.
+   (Skip if no maclib changes.)
+
+   vmfmac dmslcl dmslcl
+
+   The updated macro library will be produced on the A disk.
+
+3. Update and assemble CMS assembler programs.
+
+   vmfasm dms??? dmslcl
+
+   The updated TEXT file will be produced on the A disk.
+
+4. Access the CMS target disk as filemode "Z".
+
+   cp spool prt *
+   cp spool pun *
+   access x90 z
+
+5. Copy the TEXT files to the Z disk (x90).  Rename those not part of the
+   nucleus or not part of a MODULE to have a mode of Z2. (See the chart at
+   the end of this MEMO for the runtime location of each assembler program.
+
+6. Generate CMS MODULEs that go on the S disk.  Note that you will get lots of
+   "INVALID CARD" messages:  don't worry about them.
+
+   cmdgend "modulename"
+
+   (See the chart the end of this MEMO for the name of any MODULE
+    generated from a specific CMS assembler program.)
+
+7. Build the nucleus
+
+   vmfload cmsload dmslcl
+
+   This will punch an IPL deck to your reader.
+
+   PUN FILE nnnn  TO  MAINT    COPY 01 NOHOLD
+
+   Order the reader to bring the IPL deck to the front, then IPL the deck.
+
+   order reader nnnn
+   ipl 00c clear
+   DMSINI606R SYSTEM DISK ADDRESS = x90
+   DMSINI615R Y-DISK ADDRESS = 19e
+   DMSINI607R REWRITE THE NUCLEUS ? yes
+   DMSINI608R IPL DEVICE ADDRESS = 190
+   DMSINI609R NUCLEUS CYL ADDRESS = 59
+   DMSINI610R ALSO IPL CYLINDER 0 ? yes
+   DMSINI611R VERSION IDENTIFICATION =
+   DMSINI612R INSTALLATION HEADING =
+   CMS VERSION 6.0 - 06/07/08 11:35
+   ...
+   Ready; T=0.01/0.02 11:42:45
+
+   CP CLOSE PRT
+
+   The print file you get here is the nucleus map.
+
+8. Save the CMS segment.  Your userid must have class E privileges.  MAINT has
+   class E privileges.
+
+   CP DEFINE STOR 16M
+   IPL x90 CLEAR
+
+Either:
+   IPL 190 CLEAR
+   SAVESYS CMS
+or
+   IPL 290 CLEAR
+   SAVESYS CMSTEST
+
+9. All the changed files are on the A disk. After you are satisfied that
+   your changes are working and you decide to commit them, move all the
+   files produced in this set of steps to the 593 E disk, replacing any
+   previous versions of those files. If there are problems with your updates
+   modify the A disk files and regenerate the CP system using the steps in
+   this section.
+
+*******************************************************************************
+Steps for generating CMS/DOS and VSAM segments
+*******************************************************************************
+
+1.  Login as MAINT.
+
+2.  Generate INSTVSAM.
+
+    DEFINE STOR 16M
+    IPL 190
+    ACCESS ( NOPROF
+    SET LDRTBLS 1
+
+4.  Access CMS system disk as read-only extension of A
+
+    ACCESS 190 B/A
+
+5.  Build and save INSTVSAM using DOSGEN EXEC
+
+    DOSGEN F10000 INSTVSAM
+    SYSTEM SAVED
+    DMSGEN715I DOSGEN COMPLETE
+    Ready;
+
+6.  Generate CMSVSAM and CMSAMS
+
+    * Define storage to exclude INSTVSAM segment and IPL CMS
+    CP DEFINE STOR 15M
+    IPL 190
+    ACCESS ( NOPROF
+
+7.  Issue "SET SYSNAME" to use INSTVSAM instead of CMSDOS
+
+    SET SYSNAME CMSDOS INSTVSAM
+
+8.  Access disks
+
+    CP LINK DOSSTART 148 148 rr read
+    ACCESS 148 Z
+    ACCESS 190 B/A
+
+9.  Activate INSTVSAM CMSDOS environment
+
+    SET DOS ON Z
+
+10. Run VSAMGEN EXEC to build and install CMSVSAM and CMSAMS
+
+    vsamgen
+    DMSVGN360R ENTER 'INSTALL 'UPDATE' OR 'RESTART
+    install
+    DMSVGN361R ENTER EITHER 'DOS' OR 'OS':
+    os
+    DMSVGN369R ENTER RELEASE NUMBER OF DOS/VS STARTER SYSTEM:
+    34
+    DMSVGN362R ENTER MODE OF DOS SYSTEM RELOCATABLE LIBRARY DISK:
+    z
+    DMSVGN364R ENTER 'CMSVSAM' OR 'CMSAMS' OR 'BOTH' FOR GENERATION OF NEW SYSTE
+    both
+
+    * Ignore any errors during linkage editing...
+
+    2199I ERROR HAS OCCURRED DURING LINKAGE EDITING
+    DMSVGN363I CMSVSAM DOSLIB CREATED ON DISK 'A '.
+    DMSVGN370R ENTER 'GO' IF SAVED SYSTEM IS TO BE CREATED,
+    DMSVGN370R OTHERWISE ENTER 'QUIT'
+    go
+    DMSVGN363R ENTER LOCATION WHERE CMSVSAM WILL BE LOADED AND SAVED:
+    E00000
+    DMSVGN364I FETCHING CMSVSAM ...
+    DMSFET710I PHASE 'DMSVVS' ENTRY POINT AT LOCATION E0DFF0.
+    DMSVGN371R CMSVSAM IS LOADED, ENTER CP MODE TO APPLY ZAPS, ELSE 'NULL'.
+
+    DMSVGN366R ENTER NAME OF SYSTEM TO BE SAVED:
+    cmsvsam
+    SYSTEM SAVED
+    DMSVGN365I SYSTEM CMSVSAM SAVED.
+    DMSVGN368R ERASE CMSVSAM DOSLIB ? ... ENTER 'YES' OR 'NO':
+    no
+
+    * Ignore any errors during linkage editing...
+
+    2199I ERROR HAS OCCURRED DURING LINKAGE EDITING
+    DMSVGN363I CMSAMS DOSLIB CREATED ON DISK 'A '.
+    DMSVGN370R ENTER 'GO' IF SAVED SYSTEM IS TO BE CREATED,
+    DMSVGN370R OTHERWISE ENTER 'QUIT'
+    go
+    DMSVGN363R ENTER LOCATION WHERE CMSAMS WILL BE LOADED AND SAVED:
+    E60000
+    DMSVGN364I FETCHING CMSAMS ...
+    DMSFET710I PHASE 'DMSVAS' ENTRY POINT AT LOCATION E602D8.
+    DMSFET710I PHASE 'DMSVAN' ENTRY POINT AT LOCATION EC0118.
+    DMSVGN371R CMSAMS IS LOADED, ENTER CP MODE TO APPLY ZAPS, ELSE 'NULL'.
+
+    DMSVGN366R ENTER NAME OF SYSTEM TO BE SAVED:
+    cmsams
+    SYSTEM SAVED
+    DMSVGN365I SYSTEM CMSAMS SAVED.
+    DMSVGN368R ERASE CMSAMS DOSLIB ? ... ENTER 'YES' OR 'NO':
+    no
+    Ready;
+
+11. Save the CMSDOS segment
+
+    set dos off
+    dosgen F10000 cmsdos
+    SYSTEM SAVED
+    DMSGEN715I DOSGEN COMPLETE
+    Ready;
+
+    Note that storage layout changes have made the INSTVSAM segment identical
+    to the CMSDOS segment, so that INSTVSAM is really no longer needed. These
+    instructions used the INSTVSAM segment install method to maintain
+    compatibility with the requirements of the original VM/370.
+
+*******************************************************************************
+Description of CMS assembler program and whether each is contained in the
+CMS Nucleus, is part of a CMS MODULE command file, or is run from a TEXT file.
+*******************************************************************************
+
+Source   Location Module    Description
+DMSABN   nucleus            ABEND recovery
+DMSACC   ACCESS   transient ACCESS command
+DMSACF   ACCESS   transient part of ACCESS command
+DMSACM   ACCESS   transient part of ACCESS command
+DMSALP   nucleus            marks beginning of CMS code segment(s)
+DMSALU   RELEASE  transient part of RELEASE command
+DMSAMS   AMSERV   MODULE    DOS
+DMSARD                      3705
+DMSARE   RELEASE  MODULE    RELEASE command
+DMSARN                      3705
+DMSARX                      3705
+DMSASD   ASSEMBLE MODULE    part of ASSEMBLE command
+DMSASM   ASSEMBLE MODULE    ASSEMBLE command
+DMSASN   ASSGN    MODULE    DOS
+DMSAUD   nucleus            UPDISK function, part of file system
+DMSBAB                      DOS
+DMSBOP                      DOS
+DMSBRD   nucleus            RDBUF function, part of file system
+DMSBTB   CMSBATCH MODULE    CMSBATCH command
+DMSBTP   loaded TEXT file   CMSBATCH server control
+DMSBUF   nucleus            MAKEBUF, DROPBUF, SENTRIES commands
+DMSBWR   nucleus            WRBUF function, part of file system
+DMSCAT   nucleus            ATTN function, stack a line
+DMSCIO   nucleus            CARDIO function, read/write card image
+DMSCIT   nucleus            handle terminal interruptions
+DMSCLS                      DOS
+DMSCMP   COMPARE  MODULE    COMPARE command
+DMSCPF   nucleus            CP CMS command
+DMSCPY   COPYFILE MODULE    COPYFILE command
+DMSCRD   nucleus            CONREAD function, read a line from console
+DMSCSF   nucleus            CMS subcommand processor for REXX
+DMSCWR   nucleus            TYPLIN function, write a line to console
+DMSCWT   nucleus            CONWAIT function, wait for console I/O to complete
+DMSDBD   nucleus            dump storage
+DMSDBG   nucleus            DEBUG command
+DMSDIO   nucleus            part of file system
+DMSDLB                      DOS
+DMSDLK                      DOS
+DMSDMP                      DOS
+DMSDOS                      DOS
+DMSDSK   DISK     MODULE    DISK command
+DMSDSL                      DOS
+DMSDSV                      DOS
+DMSEDC   EDIT     MODULE    EDCANON, part of EDIT command
+DMSEDF   EDIT     MODULE    part of EDIT command
+DMSEDI   EDIT     MODULE    EDIT command
+DMSEDX   EDIT     MODULE    part of EDIT command
+DMSERR   nucleus            write formatted line (DMSERR and LINEDIT)
+DMSERS   nucleus            ERASE command
+DMSEXC   nucleus            EXEC command
+DMSEXT   DMSEXT   MODULE    EXEC interpreter
+DMSFCH                      DOS
+DMSFET                      DOS
+DMSFLD   FILEDEF  MODULE    FILEDEF command
+DMSFNC   nucleus            nucleus command function table
+DMSFNS   nucleus            FINIS function, part of file system
+DMSFOR   FORMAT   MODULE    FORMAT command
+DMSFRE   nucleus            storage management
+DMSGIO   EDIT     MODULE    part of EDIT command (3270 I/O)
+DMSGLB   GLOBAL   MODULE    GLOBAL command
+DMSGND   GENDIRT  MODULE    GENDIRT command
+DMSGRN                      3705
+DMSHDI   HNDINT   MODULE    HNDINT command
+DMSHDS   HNDINT   MODULE    HNDSVC command
+DMSIDE   mucleus            IDENTIFY command
+DMSIFC   CPEREP   MODULE    CPEREP command
+DMSINA   nucleus            ABBREV command
+DMSINI   nucleus            read or write nucleus
+DMSINM   nucleus            CMSTIME function (for Ready message)
+DMSINS   nucleus            nucleus initialization
+DMSINT   nucleus            CMS console command loop
+DMSIOW   nucleus            WAIT function, wait for I/O to complete
+DMSITE   nucleus            handle external interrupts
+DMSITI   nucleus            interrupt handling
+DMSITP                      DOS
+DMSITS   nucleus            handle CMS SVC interrupts
+DMSLAD   nucleus            part of file system
+DMSLAF   nucleus            part of file system
+DMSLBM   MACLIB   MODULE    MACLIB command
+DMSLBT   TXTLIB   MODULE    TXTLIB command
+DMSLDR   nucleus            part of loader
+DMSLDS   LISTDS   MODULE    LISTDS command
+DMSLFN   RXLOCFN  MODULE    REXX function package for event processing
+DMSLFS   nucleus            part of file system
+DMSLGT   nucleus            part of TXTLIB command
+DMSLIB   nucleus            part of TXTLIB command
+DMSLIO   nucleus            part of LOAD, creates LOAD MAP
+DMSLKD   LKED     MODULE    LKED command
+DMSLLU   LISTIO   transient DOS LISTIO command
+DMSLOA   nucleus            LOAD and INCLUDE commands
+DMSLSB   nucleus            part of loader
+DMSLST   LISTFILE MODULE    LISTFILE command
+DMSLSY   nucleus            part of loader
+DMSMDP   MODMAP   MODULE    MODMAP command
+DMSMOD   nucleus            GENMOD command
+DMSMVE   MOVEFILE MODULE    MOVEFILE command
+DMSNCP                      3705
+DMSNUC   nucleus            CMS nucleus header
+DMSNXD   nucleus            NUCEXT and SUBCOM system interfaces
+DMSNXM   NUCXMAP  transient NUCXMAP command
+DMSN33                      Table of AMS non-shared modules
+DMSOLD   DMSOLD             part of loader
+DMSOME   nucleus            marks end of CMS code segment(s)
+DMSOPL                      DOS
+DMSOPT                      DOS
+DMSOR1                      DOS
+DMSOR2                      DOS
+DMSOR3                      DOS
+DMSOVR   SVCTRACE MODULE    SVCTRACE command
+DMSOVS   DMSOVS   MODULE    part of SVCTRACE command
+DMSPIO   nucleus            PRINTR function, print a line on the printer
+DMSPNT   nucleus            POINT function, part of file system
+DMSPRT   PRINT    MODULE    PRINT command
+DMSPRV                      DOS
+DMSPUN   PUNCH    MODULE    PUNCH command
+DMSQRY   QUERY    MODULE    QUERY command
+DMSRDC   READCARD MODULE    READCARD command
+DMSREA                      part of CPEREP command
+DMSRES   RESLIB   MODULE    Resident code loader and interface
+DMSRNE   RENUM    MODULE    EDIT RENUM command
+DMSRNM   RENAME   MODULE    RENAME command
+DMSROS   DMSROS             access OS disks
+DMSRRV                      DOS
+DMSS33                      VSAM AMS
+DMSSAB   nucleus            handle OS abends
+DMSSBD   nucleus            OS BDAM simulation
+DMSSBS   nucleus            OS BSAM simulation
+DMSSCN   nucleus            tokenize command line
+DMSSCR   EDIT     MODULE    EDIT command
+DMSSCT   nucleus            OS QSAM simulation
+DMSSEB   nucleus            OS EOB support
+DMSSEG                      CMS segment addresses
+DMSSET   SET      MODULE    SET command
+DMSSLN                      OS simulation
+DMSSMN   nucleus            OS GETMAIN and FREEMAIN
+DMSSOP   nucleus            OS OPEN and CLOSE
+DMSSQS   nucleus            OS QSAM simulation
+DMSSRT   SORT     MODULE    SORT command
+DMSSRV                      DOS
+DMSSSK   SETKEY   MODULE    SETKEY command
+DMSSTG   nucleus            STRINIT command
+DMSSTT   nucleus            STATE, STATEW commands, part of file system
+DMSSVN   segment            OS WAIT, POST, TGET, TPUT, TCLEARQ
+DMSSVT   nucleus            OS SVC routing
+DMSSYN   SYNONYM  MODULE    SYNONYM command
+DMSS33                      table of AMS shared modules
+DMSTIO   nucleus            TAPEIO function, read and write tape
+DMSTMA   TAPEMAC  MODULE    TAPEMAC command
+DMSTPD   TAPPDS   MODULE    TAPPDS command
+DMSTPE   TAPE     MODULE    TAPE command
+DMSTQQ   nucleus            Allocates 200 byte first chain link
+DMSTRK   nucleus            Allocates 00 byte disk area
+DMSTYP   TYPE     transient CMS TYPE command
+DMSUPD   UPDATE   MODULE    UPDATE command
+DMSVAN                      VSAM AMS
+DMSVAS                      VSAM AMS
+DMSVIB                      VSAM
+DMSVIP                      VSAM
+DMSVPD                      DOS
+DMSVSR   nucleus            VSAM
+DMSVVN                      DOS
+DMSVVS                      DOS
+DMSV33                      VSAM
+DMSXCP                      DOS
+DMSXIO   EXECIO   transient EXECIO command
+DMSZAP   ZAP      MODULE    ZAP command
+DMSZAT   nucleus            transient area
+DMSZIT   nucleus            nucleus storage
+DMSZNR   nucleus            marks end of nucleus
+DMSZUS   nucleus            define user area
+VMFDATE  VMFDATE  MODULE    VMFDATE command
+VMFLOAD  VMFLOAD  MODULE    VMFLOAD command
+VMFPLC2  VMFPLC2  MODULE    VMFPLC2 command

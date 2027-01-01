@@ -1,0 +1,189 @@
+/* Produce a map of the extents on real volumes occupied  */
+/* by minidisks. The map shows any gaps between existing  */
+/* minidisks where new minidisks can be added without     */
+/* creating an overlap. The input file is the system      */
+/* directory disk file with filetype DIRECT, usually on   */
+/* the MAINT ID 191 disk.                                 */
+
+address COMMAND
+Parse upper arg fn '(' opts
+If fn = '' Then
+   Call error 28, 'Missing directory filename parameter'
+say 'DISKMAP is running for' fn 'DIRECT'
+
+/* The DISK option specified that the report will be      */
+/* created in file 'filename DISKMAP A'. If not specified */
+/* the report comes to the virtual console.               */
+opterr = 0
+diskout = 0
+Do While opts <> ''               /* Process all options  */
+   Parse var opts with opt opts   /* Next option token    */
+   Select
+      When opt = 'DISK' Then
+         Do
+            diskout = 1           /* DISK option found    */
+            'ERASE' fn 'DISKMAP A'
+         End
+      Otherwise
+         Say 'Unknown option:' opt
+         opterr = 1
+   End
+End
+If opterr Then                    /* End if invalid opt   */
+   Call error 1, 'Invalid option found'
+
+'LISTFILE' fn 'DIRECT * ( STACK NOH' /* Find DIRECT file  */
+If rc <> 0 Then
+   Call error rc, fn 'DIRECT not found.'
+pull fname ftype fmode .
+
+disks.0 = 0                      /* Initialize file array */
+                             /* Read file on to the stack */
+'EXECIO * DISKR' fname ftype fmode '( STEM DIRECT.'
+
+Do n = 1 to direct.0
+   Parse var direct.n verb rest  /* Next directory record */
+   Select
+      When abbrev('USER', verb, 1) Then
+         Do                      /* Retrieve next user ID */
+            Parse var rest userid .
+            userid = left(userid,8)
+         End
+      When abbrev('MDISK', verb, 1) Then
+         Do          /* Retrieve next minidisk definition */
+            Parse var rest vaddr devtype start size volser .
+            i = Disks.0
+            i = i + 1
+            /* Pad out these fields for sorting:          */
+            /*        Volume serial number                */
+            /*        Start cylinder address              */
+            /*        Size in cylinders                   */
+            /*        Owning user ID                      */
+            /*        Virtual address                     */
+            /*        Disk device type                    */
+            disks.i = left(volser,6)         ,
+                      right('00000'start, 5) ,
+                      right('00000'size , 5) ,
+                      left(userid,8)         ,
+                      right(vaddr,3)         ,
+                      right(devtype,4)
+            disks.0 = i
+         End
+      Otherwise
+   End
+End
+
+/* Sort the extract file with the CMS SORT command        */
+/* 1) Write the file to disk.                             */
+'ERASE DISKMAP CMSUT1 A'
+'EXECIO * DISKW DISKMAP CMSUT1 A 0 F ( FINIS STEM DISKS.'
+
+/* 2) Sort extract by volser,start,size,user, and vaddr   */
+/* Sort minidisk info by:             */
+/*    volser start size userid vaddr  */
+push 1 25
+'SORT DISKMAP CMSUT1 A DISKMAP CMSUT2 A'
+
+/* 3) Read in the sorted records.                         */
+'EXECIO * DISKR DISKMAP CMSUT2 A ( FINIS STEM DISKS.'
+
+'ERASE DISKMAP CMSUT1 A'
+'ERASE DISKMAP CMSUT2 A'
+
+                                     /* Print the results */
+lastvol = '$$$$$$'
+Do i = 1 to disks.0
+   Parse var disks.i volser start size userid vaddr devtype
+   If start = 0 &,
+      size  > 1 Then iterate i      /* Ignore full volume */
+   start = start + 0               /* Suppress leading 0s */
+   size  = size  + 0
+   last  = start + size - 1    /* Calculate last cylinder */
+
+   If volser <> lastvol then
+      Do               /* Volume changed or 1st time thru */
+                        /* Add real volume header records */
+         call show ' '
+         call show '----------------------------------------' ||,
+                   '-------------------------------'
+         call show ' '
+         call show 'VOLUME   USERID      CUU   DEVTYPE   ' ||,
+                   'START      END     SIZE'
+         lastvol = volser  /* Set for later volume change */
+         lastcyl = 0     /* Ready for 1st mdisk on volume */
+
+         /* Check for a gap */
+         If start > lastcyl + 1 Then
+            Do      /* Found a gap from previous minidisk */
+                Call show left(volser,8) ,
+                    '                           ',
+                    right(lastcyl+1,5,'0')         '   ' ||,
+                    right(start-1,5,'0')           '   ' ||,
+                    right(start-(lastcyl+1),5,'0') '   ' ||,
+                    'GAP'
+
+                Call show '        ' left(userid,11) ,
+                    left(vaddr,8) left(devtype,6) ,
+                    right(start,5,'0') '  ' right(last,5,'0') ,
+                                      '  ' right(size,5,'0')
+            End
+         Else
+                           /* Add next minidisk to report */
+            Call show left(volser,8) left(userid,11) ,
+                   left(vaddr,8) left(devtype,6) ,
+                   right(start,5,'0') '  ' right(last,5,'0') ,
+                                      '  ' right(size,5,'0')
+         lastcyl = last
+
+      End
+   Else
+      Do                              /* Volume unchanged */
+         /* Check for an overlap */
+         If start < lastcyl + 1 Then
+            Do      /* Found an overlap from previous minidisk */
+               Call show '        ' left(userid,11) left(vaddr,8) ,
+                   left(devtype,6) ,
+                   right(start,5,'0') '  ' right(last,5,'0') ,
+                                      '  ' right(size,5,'0') ,
+                   '** OVERLAP **'
+               lastcyl = last
+               Iterate i
+            End
+         /* Check for a gap */
+         If start > lastcyl + 1 Then
+            Do      /* Found a gap from previous minidisk */
+                Call show ,
+                    '                                    ',
+                    right(lastcyl+1,5,'0')         '   ' ||,
+                    right(start-1,5,'0')           '   ' ||,
+                    right(start-(lastcyl+1),5,'0') '   ' ||,
+                    'GAP'
+            End
+
+                           /* Add next minidisk to report */
+         Call show '        ' left(userid,11) left(vaddr,8) ,
+                left(devtype,6) ,
+                right(start,5,'0') '  ' right(last,5,'0') ,
+                                   '  ' right(size,5,'0')
+         lastcyl = last
+      End                             /* Volume unchanged */
+End
+
+If diskout Then
+   'FINIS' fn 'DISKMAP A'
+
+exit 0
+
+Show:                  /* Type output line or add to file */
+   Parse arg line
+   If diskout Then
+      'EXECIO 1 DISKW' fn 'DISKMAP A ( VAR LINE'
+   Else
+      say line
+   return
+
+Error:
+   Parse arg retcode , msg
+   msg = strip(msg)
+   say 'Error:' msg
+   Exit retcode
